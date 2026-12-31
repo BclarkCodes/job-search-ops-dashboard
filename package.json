@@ -1,0 +1,11 @@
+{
+  "name": "job-search-ops-dashboard",
+  "version": "1.0.0",
+  "description": "Local SQLite + REST API and browser-ready job-search pipeline dashboard with deadline triage, automated data-quality checks, background health monitors, and trend analytics.",
+  "type": "module",
+  "scripts": {
+    "start": "python3 server.py",
+    "test": "node --test tests/ && python3 -m unittest discover -s tests"
+  },
+  "license": "MIT"
+}

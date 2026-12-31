@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="dashboard-build-id" content="2026.12.30-1" />
+  <title>Job-Search &amp; Operations Tracking Dashboard</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="versionDriftBanner" class="drift-banner" hidden>
+    A newer backend build is active — reload this tab to synchronize schema and monitors.
+  </div>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div>
+        <div class="eyebrow">Operational Pipeline &amp; Data-Quality Telemetry</div>
+        <h1>Job-Search &amp; Operations Tracking Dashboard</h1>
+        <div class="health-strip" aria-label="System health indicators">
+          <span class="health-pill" id="healthCore" data-ok="true">Core: Ready</span>
+          <span class="health-pill" id="healthApi" data-ok="true">Storage: Checking…</span>
+          <span class="health-pill" id="healthMonitor" data-ok="true">Monitors: Active</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btnRunMonitors" class="btn secondary" type="button">⟳ Run Monitor Sweep</button>
+        <button id="btnExportCsv" class="btn ghost" type="button">⬇ Export CSV</button>
+        <button id="btnResetDemo" class="btn ghost" type="button">Reset Demo Data</button>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Dashboard views">
+      <button class="tab active" role="tab" aria-selected="true" data-tab="pipeline">1. Pipeline &amp; Apply-Next Queue</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="monitors">2. Data-Quality &amp; SLA Monitors <span id="dqCountBadge" class="tab-count">0</span></button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="trends">3. Operational Trends &amp; Funnel</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="events">4. Monitor Event Log</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="kpi-strip" id="globalKpis"></div>
+
+    <!-- TAB 1: PIPELINE -->
+    <section id="tab-pipeline" class="panel active" role="tabpanel">
+      <div class="toolbar">
+        <div class="filter-row">
+          <input type="search" id="searchBox" aria-label="Filter company or role" placeholder="Filter company, role, req ID, or tag…" />
+          <select id="stageFilter" aria-label="Filter by stage">
+            <option value="ALL">All Stages</option>
+            <option value="Queued">Queued (Apply-Next)</option>
+            <option value="Applied">Applied</option>
+            <option value="Screen">Screen</option>
+            <option value="Interview">Interview</option>
+            <option value="Offer">Offer</option>
+            <option value="Closed">Closed</option>
+          </select>
+          <div class="view-toggle">
+            <button type="button" id="btnTableView" class="btn small secondary">Table View</button>
+            <button type="button" id="btnKanbanView" class="btn small ghost">Kanban View</button>
+          </div>
+        </div>
+        <button type="button" id="btnNewApp" class="btn primary">+ Add Opportunity</button>
+      </div>
+
+      <form id="newAppForm" class="card-form" hidden>
+        <div class="form-grid">
+          <label>Company *
+            <input type="text" id="fCompany" required placeholder="e.g., Ridgeway Cloud Ops" />
+          </label>
+          <label>Role Title *
+            <input type="text" id="fRole" required placeholder="e.g., IT Support Analyst" />
+          </label>
+          <label>Requisition ID
+            <input type="text" id="fReqId" placeholder="e.g., RCO-2027-19" />
+          </label>
+          <label>Stage
+            <select id="fStage">
+              <option>Queued</option>
+              <option>Applied</option>
+              <option>Screen</option>
+              <option>Interview</option>
+              <option>Offer</option>
+            </select>
+          </label>
+          <label>Role Fit
+            <select id="fFit">
+              <option>High</option>
+              <option selected>Medium</option>
+              <option>Low</option>
+            </select>
+          </label>
+          <label>Deadline (YYYY-MM-DD)
+            <input type="date" id="fDeadline" />
+          </label>
+          <label>Next Follow-Up
+            <input type="date" id="fFollowUp" />
+          </label>
+          <label>Resume Version Tag
+            <input type="text" id="fResumeTag" placeholder="e.g., IT-Ops-v3" />
+          </label>
+        </div>
+        <label>Posting URL
+          <input type="url" id="fUrl" placeholder="https://jobs.example.com/posting" />
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="btn primary">Save Record</button>
+          <button type="button" id="btnCancelApp" class="btn ghost">Cancel</button>
+        </div>
+      </form>
+
+      <div id="tableWrap" class="card">
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Urgency</th>
+                <th>ID</th>
+                <th>Company &amp; Role</th>
+                <th>Stage</th>
+                <th>Fit</th>
+                <th>Deadline / Follow-Up</th>
+                <th>Resume Tag</th>
+                <th>URL</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="pipelineTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="kanbanWrap" class="kanban-board" hidden></div>
+    </section>
+
+    <!-- TAB 2: MONITORS -->
+    <section id="tab-monitors" class="panel" role="tabpanel" hidden>
+      <div class="card">
+        <div class="section-hdr">
+          <div>
+            <h2>Automated Posting-Integrity &amp; SLA Checks</h2>
+            <p class="muted">Continuously validates URL presence, expired Queued deadlines, overdue follow-up SLAs, duplicate requisition IDs, missing resume tags, and inverted timestamps.</p>
+          </div>
+          <span id="dqScorePill" class="score-pill">100 / 100</span>
+        </div>
+        <div id="dqIssuesList" class="issues-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: TRENDS -->
+    <section id="tab-trends" class="panel" role="tabpanel" hidden>
+      <div class="trends-grid">
+        <div class="card">
+          <h2>4-Week Submission Velocity</h2>
+          <p class="muted">Rolling 7-day application throughput computed from pipeline timestamps.</p>
+          <div id="velocitySvg"></div>
+        </div>
+        <div class="card">
+          <h2>Stage Conversion Funnel</h2>
+          <p class="muted">Distribution across active pipeline stages and interview progression rate.</p>
+          <div id="funnelBars" class="funnel-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: EVENTS -->
+    <section id="tab-events" class="panel" role="tabpanel" hidden>
+      <div class="card">
+        <h2>Structured Monitor &amp; Pipeline Event Log</h2>
+        <p class="muted">Chronological telemetry recorded by background sweeps, SLA alerts, and record updates.</p>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Timestamp (UTC)</th>
+                <th>Level</th>
+                <th>Source</th>
+                <th>Event Detail</th>
+              </tr>
+            </thead>
+            <tbody id="eventsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
